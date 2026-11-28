@@ -1,11 +1,13 @@
 import pygame
 import pypboy
 import settings
-import requests
+
 import game
 import threading
-import io
+
 import numpy as np
+
+from pypboy.modules.map.map_image import get_map_image
 import cairosvg
 
 # def load_svg(filename, width, height):
@@ -32,14 +34,8 @@ class Module(pypboy.SubModule):
         super(Module, self).__init__(*args, **kwargs)
         # self.mapgrid = Map(self.map_width,self.map_height)
 
-        if (settings.LOAD_CACHED_MAP):
-            print("Loading cached map")
-            self.mapgrid = Map(self.map_width,self.map_height,self.map_rect, "Loading cached map")
-            self.mapgrid.load_map(settings.MAP_FOCUS, self.zoom, self.map_width, self.map_height, self.map_type)
-        else:
-            # print("Loading map from the internet")
-            self.mapgrid = Map(self.map_width,self.map_height,self.map_rect, "Loading map from the internet")
-            self.mapgrid.fetch_map(settings.MAP_FOCUS, self.zoom, self.map_width, self.map_height, self.map_type)
+        self.mapgrid = Map(self.map_width, self.map_height, self.map_rect, "Loading map")
+        self.mapgrid.fetch_map(settings.MAP_FOCUS, self.zoom, self.map_width, self.map_height, self.map_type)
 
         self.add(self.mapgrid)
         self.mapgrid.rect[0] = 0
@@ -67,12 +63,7 @@ class Module(pypboy.SubModule):
 
     def zoomMap(self, zoomFactor):
         self.zoom = self.zoom + zoomFactor
-        if settings.LOAD_CACHED_MAP:
-            print("Loading cached map")
-            self.mapgrid.load_map(settings.MAP_FOCUS, self.zoom, self.map_width, self.map_height, self.map_type)
-        else:
-            print("Loading map from the internet")
-            self.mapgrid.fetch_map(settings.MAP_FOCUS, self.zoom, self.map_width, self.map_height, self.map_type)
+        self.mapgrid.fetch_map(settings.MAP_FOCUS, self.zoom, self.map_width, self.map_height, self.map_type)
 
         self.add(self.mapgrid)
         self.mapgrid.rect[0] = 0
@@ -100,32 +91,14 @@ class Map(game.Entity):
         self._fetching.start()
 
     def _internal_fetch_map(self, position, zoom, width, height, map_type):
-        self.map_image = None
-        lat = str(position[0])
-        long = str(position[1])
-        url = ("https://maps.googleapis.com/maps/api/staticmap?center=" + long + "," + lat +
-               "&zoom=" + str(zoom) + "&size="
-               + str(int(width/2)) + "x" + str(int(height/2))
-               + "&scale=2"
-               + "&maptype=" + str(map_type)
-               + "&style=" + str(settings.MAP_STYLE)
-               #+ "&markers=color:blue%7Clabel:S%7C40.702147,-74.015794" +
-               #+ "&markers=color:green%7Clabel:G%7C40.711614,-74.012318" +
-               #+  "&markers=color:red%7Clabel:C%7C40.718217,-73.998284" +
-               + "&key=AIzaSyBGLrr7j1P_pMknv1vRbKD4X7xMScWxnzM"
-               # + "&map_id=f1a13570cd60f576"
-               )
-                # Note the API string here is restricted you will need your own API string
-
-        print("Loading map image from:" + url)
-
-        try:
-            r = requests.get(url)
-            map_image = io.BytesIO(r.content)
-        except:
-            print ("Failed to load map image")
-        if map_image:
-            map_surf = pygame.image.load(map_image).convert()  # byte image to -> Surface
+        map_image = get_map_image(position, zoom, width, height, maptype=map_type, style=settings.MAP_STYLE)
+        if map_image is not None:
+            try:
+                map_surf = pygame.image.load(map_image).convert()
+            except pygame.error:
+                print("Could not decode map image.")
+                self.redraw_map()
+                return
 
             arr = pygame.surfarray.pixels3d(map_surf)
             mean_arr = np.dot(arr[:, :, :], [0.216, 0.587, 0.144])
@@ -148,13 +121,6 @@ class Map(game.Entity):
         self.redraw_map()
 
 
-    def load_map(self, position, zoom, isWorld):
-        self._fetching = threading.Thread(target=self._internal_load_map, args=(position, zoom, isWorld))
-        self._fetching.start()
-
-    def _internal_load_map(self, position, zoom, isWorld):
-        self._mapper.load_map_coordinates(position, zoom, isWorld)
-        self.redraw_map()
 
     def move_map(self, x, y):
         self._render_rect.move_ip(x, y)

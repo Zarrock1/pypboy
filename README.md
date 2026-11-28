@@ -66,9 +66,10 @@ Once inside the virtual environment install all the necessary requirements with 
 
 ### Caching Maps
 
-- From the repository root, run `python main.py` with `LOAD_CACHED_MAP = False` once to populate `map.cache`.
-- Run `python main.py --cached-map` (or `python main.py -c`) to load the cache. Keep `map.cache` in the repository root.
-- For fresh map data, omit the flag. The `LOAD_CACHED_MAP` setting remains available for a permanent preference.
+- In `settings.py` set `LOAD_CACHED_MAP = False`
+- Run the application once
+- In `settings.py` set `LOAD_CACHED_MAP = True`
+- Pypboy will now load the cached map on starting
 
 ### Enable app to startup on boot
 
